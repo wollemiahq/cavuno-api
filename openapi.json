@@ -29014,6 +29014,60 @@
         "operationId": "createTaxonomiesMarket"
       }
     },
+    "/taxonomies/markets/merges/{mergeId}/undo": {
+      "post": {
+        "summary": "Undo a market merge",
+        "description": "Recreates the merged market with its slug, name, aliases and translations, and retags the companies the merge retagged. Available for 30 days, unless the surviving market has since been renamed, deleted or merged with another.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The merge id returned by the merge endpoint."
+            },
+            "required": true,
+            "description": "The merge id returned by the merge endpoint.",
+            "name": "mergeId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMerge"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The merge can no longer be undone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "undoTaxonomiesMarketMerge"
+      }
+    },
     "/taxonomies/markets/{id}": {
       "get": {
         "summary": "Retrieve a market",
@@ -29297,6 +29351,145 @@
         "x-audience": "operator",
         "tags": ["Markets"],
         "operationId": "deleteTaxonomiesMarketAlias"
+      }
+    },
+    "/taxonomies/markets/{id}/merge": {
+      "post": {
+        "summary": "Merge a market",
+        "description": "Merges this market into `intoId`: its companies, aliases and translations move to the surviving market, and this market is deleted. Companies are retagged in the background. Undo is available for 30 days once `undo.status` is `ready`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it."
+            },
+            "required": true,
+            "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeTaxonomyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMerge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The two terms cannot be merged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The merge conflicted with another change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "mergeTaxonomiesMarket"
+      }
+    },
+    "/taxonomies/markets/{id}/merge-preview": {
+      "get": {
+        "summary": "Preview a market merge",
+        "description": "Counts what merging this market into `intoId` would change. Writes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it."
+            },
+            "required": true,
+            "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The id of the term that would survive the merge."
+            },
+            "required": true,
+            "description": "The id of the term that would survive the merge.",
+            "name": "intoId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMarketMergePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The two terms cannot be merged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "previewTaxonomiesMarketMerge"
       }
     },
     "/taxonomies/markets/{id}/translations": {
@@ -52463,7 +52656,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["category", "skill"]
+            "enum": ["category", "skill", "market"]
           },
           "from": {
             "type": "object",
@@ -52510,7 +52703,7 @@
                   "undone",
                   "expired"
                 ],
-                "description": "`applying` while jobs are being retagged; `ready` once undo is available; `over_cap` when the merge retagged too many jobs to undo; `undoing` / `undone` after an undo; `expired` after 30 days."
+                "description": "`applying` while jobs (companies, for a market) are being retagged; `ready` once undo is available; `over_cap` when the merge retagged too many to undo; `undoing` / `undone` after an undo; `expired` after 30 days."
               },
               "expiresAt": {
                 "type": "string",
@@ -52849,6 +53042,76 @@
         },
         "required": ["aliases"],
         "additionalProperties": false
+      },
+      "TaxonomyMarketMergePreview": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": ["taxonomy_merge_preview"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["market"]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "companyCount": {
+                "type": "integer",
+                "description": "Public companies tagged with this market."
+              }
+            },
+            "required": ["id", "name", "slug", "companyCount"]
+          },
+          "into": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "companyCount": {
+                "type": "integer",
+                "description": "Public companies tagged with this market."
+              }
+            },
+            "required": ["id", "name", "slug", "companyCount"]
+          },
+          "undoAvailable": {
+            "type": "boolean",
+            "description": "Whether the merge will be undoable: `from` has no more companies than `undoCompanyCap`."
+          },
+          "undoCompanyCap": {
+            "type": "integer"
+          },
+          "undoWindowDays": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "kind",
+          "from",
+          "into",
+          "undoAvailable",
+          "undoCompanyCap",
+          "undoWindowDays"
+        ]
       },
       "RemotePermitTaxonomyEntry": {
         "type": "object",
