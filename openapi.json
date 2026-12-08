@@ -5134,6 +5134,125 @@
         "operationId": "deleteCampaign"
       }
     },
+    "/campaigns/{id}/audience": {
+      "get": {
+        "summary": "List a campaign’s audience",
+        "description": "Who the campaign’s saved audience would reach if it sent now, newest first, each with the reason a send would skip them, if any: the same check sending makes. With `search` or a skip reason, each page reads a fixed share of the audience and lists the people in it who match, so a page can be empty while `hasMore` is true; keep following `nextCursor`. Requires `emails.read`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Campaign ID."
+            },
+            "required": true,
+            "description": "Campaign ID.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 254,
+              "description": "Only people whose email address starts with this, in any case, such as `maya`."
+            },
+            "required": false,
+            "description": "Only people whose email address starts with this, in any case, such as `maya`.",
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sends",
+                "unconfirmed",
+                "no_consent",
+                "suppressed",
+                "waitlisted",
+                "no_mail_records"
+              ],
+              "description": "Only the people it sends to (`sends`), or only those it skips for one reason: `unconfirmed` (marketing granted on an address not yet confirmed), `no_consent` (in the topic without marketing consent), `suppressed`, `waitlisted`, or `no_mail_records` (the address’s domain takes no mail)."
+            },
+            "required": false,
+            "description": "Only the people it sends to (`sends`), or only those it skips for one reason: `unconfirmed` (marketing granted on an address not yet confirmed), `no_consent` (in the topic without marketing consent), `suppressed`, `waitlisted`, or `no_mail_records` (the address’s domain takes no mail).",
+            "name": "filter",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "`nextCursor` from the previous page."
+            },
+            "required": false,
+            "description": "`nextCursor` from the previous page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "People per page without `search` or a skip reason, 1 to 100. Default 25. A search or a skip reason reads a fixed share of the audience instead."
+            },
+            "required": false,
+            "description": "People per page without `search` or a skip reason, 1 to 100. Default 25. A search or a skip reason reads a fixed share of the audience instead.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "enum": ["list"]
+                    },
+                    "url": {
+                      "type": "string",
+                      "example": "/v1/campaigns/{id}/audience"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CampaignAudienceMember"
+                      }
+                    }
+                  },
+                  "required": ["object", "url", "hasMore", "nextCursor", "data"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The board has no campaign with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Campaigns"],
+        "operationId": "listCampaignAudience"
+      }
+    },
     "/campaigns/{id}/duplicate": {
       "post": {
         "summary": "Duplicate a campaign",
@@ -29014,6 +29133,60 @@
         "operationId": "createTaxonomiesMarket"
       }
     },
+    "/taxonomies/markets/merges/{mergeId}/undo": {
+      "post": {
+        "summary": "Undo a market merge",
+        "description": "Recreates the merged market with its slug, name, aliases and translations, and retags the companies the merge retagged. Available for 30 days, unless the surviving market has since been renamed, deleted or merged with another.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The merge id returned by the merge endpoint."
+            },
+            "required": true,
+            "description": "The merge id returned by the merge endpoint.",
+            "name": "mergeId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMerge"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The merge can no longer be undone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "undoTaxonomiesMarketMerge"
+      }
+    },
     "/taxonomies/markets/{id}": {
       "get": {
         "summary": "Retrieve a market",
@@ -29297,6 +29470,145 @@
         "x-audience": "operator",
         "tags": ["Markets"],
         "operationId": "deleteTaxonomiesMarketAlias"
+      }
+    },
+    "/taxonomies/markets/{id}/merge": {
+      "post": {
+        "summary": "Merge a market",
+        "description": "Merges this market into `intoId`: its companies, aliases and translations move to the surviving market, and this market is deleted. Companies are retagged in the background. Undo is available for 30 days once `undo.status` is `ready`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it."
+            },
+            "required": true,
+            "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeTaxonomyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMerge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The two terms cannot be merged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The merge conflicted with another change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "mergeTaxonomiesMarket"
+      }
+    },
+    "/taxonomies/markets/{id}/merge-preview": {
+      "get": {
+        "summary": "Preview a market merge",
+        "description": "Counts what merging this market into `intoId` would change. Writes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it."
+            },
+            "required": true,
+            "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The id of the term that would survive the merge."
+            },
+            "required": true,
+            "description": "The id of the term that would survive the merge.",
+            "name": "intoId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMarketMergePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The two terms cannot be merged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "previewTaxonomiesMarketMerge"
       }
     },
     "/taxonomies/markets/{id}/translations": {
@@ -34806,7 +35118,7 @@
           "bodyHtml": {
             "type": "string",
             "maxLength": 80000,
-            "description": "The email’s content as HTML. Sanitised as campaign content is; links must be https: or mailto:. Tokens: `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}`. Merge tags, the details of the record the run is about, depend on the trigger: `application_received` fills `{{job_title}}`, `{{job_url}}`, `{{job_expiry_date}}`, `{{company_name}}`, `{{applicant_name}}`, `{{application_stage}}`; `job_expires_in` fills `{{job_title}}`, `{{job_url}}`, `{{job_expiry_date}}`, `{{company_name}}`; other triggers fill none. Any of them saves, and Publish refuses a merge tag the trigger can’t fill (`automation_publish_checks_failed`). A link can be `{{job_url}}` or start with `{{board_url}}`."
+            "description": "The email’s content as HTML. Sanitised as campaign content is; links must be https: or mailto:. Tokens: `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}`, `{{send_date}}`. Merge tags, the details of the record the run is about, depend on the trigger: `application_received` fills `{{job_title}}`, `{{job_url}}`, `{{job_expiry_date}}`, `{{company_name}}`, `{{applicant_name}}`, `{{application_stage}}`; `job_expires_in` fills `{{job_title}}`, `{{job_url}}`, `{{job_expiry_date}}`, `{{company_name}}`; other triggers fill none. Any of them saves, and Publish refuses a merge tag the trigger can’t fill (`automation_publish_checks_failed`). A link can be `{{job_url}}` or start with `{{board_url}}`."
           },
           "layoutId": {
             "type": "string",
@@ -34828,6 +35140,10 @@
                 "maxLength": 100
               },
               "board_url": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "send_date": {
                 "type": "string",
                 "maxLength": 100
               },
@@ -37548,7 +37864,7 @@
           "subject": {
             "type": "string",
             "maxLength": 200,
-            "description": "Subject line, up to 200 characters. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}` and `{{board_url}}`; anything else between double braces is refused."
+            "description": "Subject line, up to 200 characters. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}` and `{{send_date}}`, the day the send starts in the board’s language and time zone (a test shows today’s); anything else between double braces is refused."
           },
           "previewText": {
             "type": "string",
@@ -37558,7 +37874,7 @@
           "bodyHtml": {
             "type": "string",
             "maxLength": 80000,
-            "description": "The email’s content as HTML, placed inside its template. It is sanitised as system email wording is; links must be `https:` or `mailto:` (or start with `{{board_url}}`). The footer, with the unsubscribe link and the board’s mailing address, is added when it sends. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}` and `{{board_url}}`; anything else between double braces is refused. Up to 80000 characters."
+            "description": "The email’s content as HTML, placed inside its template. It is sanitised as system email wording is; links must be `https:` or `mailto:` (or start with `{{board_url}}`). The footer, with the unsubscribe link and the board’s mailing address, is added when it sends. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}` and `{{send_date}}`, the day the send starts in the board’s language and time zone (a test shows today’s); anything else between double braces is refused. Up to 80000 characters."
           },
           "layoutId": {
             "type": "string",
@@ -37584,6 +37900,10 @@
                 "maxLength": 100
               },
               "board_url": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "send_date": {
                 "type": "string",
                 "maxLength": 100
               }
@@ -37744,7 +38064,7 @@
           "subject": {
             "type": "string",
             "maxLength": 200,
-            "description": "Subject line, up to 200 characters. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}` and `{{board_url}}`; anything else between double braces is refused."
+            "description": "Subject line, up to 200 characters. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}` and `{{send_date}}`, the day the send starts in the board’s language and time zone (a test shows today’s); anything else between double braces is refused."
           },
           "previewText": {
             "type": "string",
@@ -37754,7 +38074,7 @@
           "bodyHtml": {
             "type": "string",
             "maxLength": 80000,
-            "description": "The email’s content as HTML, placed inside its template. It is sanitised as system email wording is; links must be `https:` or `mailto:` (or start with `{{board_url}}`). The footer, with the unsubscribe link and the board’s mailing address, is added when it sends. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}` and `{{board_url}}`; anything else between double braces is refused. Up to 80000 characters."
+            "description": "The email’s content as HTML, placed inside its template. It is sanitised as system email wording is; links must be `https:` or `mailto:` (or start with `{{board_url}}`). The footer, with the unsubscribe link and the board’s mailing address, is added when it sends. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}` and `{{send_date}}`, the day the send starts in the board’s language and time zone (a test shows today’s); anything else between double braces is refused. Up to 80000 characters."
           },
           "layoutId": {
             "type": "string",
@@ -37789,6 +38109,10 @@
               "board_url": {
                 "type": "string",
                 "maxLength": 100
+              },
+              "send_date": {
+                "type": "string",
+                "maxLength": 100
               }
             },
             "description": "What a token shows for a recipient with no value, such as `{ \"first_name\": \"there\" }`. Up to 100 characters each; an empty one is removed. Replaces the stored fallbacks."
@@ -37814,6 +38138,41 @@
           }
         },
         "additionalProperties": false
+      },
+      "CampaignAudienceMember": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": ["campaign_audience_member"],
+            "description": "String representing the object's type. Objects of the same type share the same value."
+          },
+          "contactId": {
+            "type": "string",
+            "description": "The person’s contact ID."
+          },
+          "email": {
+            "type": "string",
+            "description": "Their email address."
+          },
+          "skipReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "unconfirmed",
+              "no_consent",
+              "suppressed",
+              "waitlisted",
+              "no_mail_records"
+            ],
+            "description": "Why sending now would skip them, or null when they’d get it: `unconfirmed` (marketing granted on an address not yet confirmed), `no_consent` (in the topic without marketing consent), `suppressed`, `waitlisted`, or `no_mail_records` (the address’s domain takes no mail)."
+          },
+          "addedAt": {
+            "type": "string",
+            "description": "ISO 8601 datetime they were added to the list the audience is drawn from (the contact for all marketing, their topic subscription for a topic). The list is ordered by it, newest first."
+          }
+        },
+        "required": ["object", "contactId", "email", "skipReason", "addedAt"]
       },
       "CampaignReport": {
         "type": "object",
@@ -52463,7 +52822,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["category", "skill"]
+            "enum": ["category", "skill", "market"]
           },
           "from": {
             "type": "object",
@@ -52510,7 +52869,7 @@
                   "undone",
                   "expired"
                 ],
-                "description": "`applying` while jobs are being retagged; `ready` once undo is available; `over_cap` when the merge retagged too many jobs to undo; `undoing` / `undone` after an undo; `expired` after 30 days."
+                "description": "`applying` while jobs (companies, for a market) are being retagged; `ready` once undo is available; `over_cap` when the merge retagged too many to undo; `undoing` / `undone` after an undo; `expired` after 30 days."
               },
               "expiresAt": {
                 "type": "string",
@@ -52849,6 +53208,76 @@
         },
         "required": ["aliases"],
         "additionalProperties": false
+      },
+      "TaxonomyMarketMergePreview": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": ["taxonomy_merge_preview"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["market"]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "companyCount": {
+                "type": "integer",
+                "description": "Public companies tagged with this market."
+              }
+            },
+            "required": ["id", "name", "slug", "companyCount"]
+          },
+          "into": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "companyCount": {
+                "type": "integer",
+                "description": "Public companies tagged with this market."
+              }
+            },
+            "required": ["id", "name", "slug", "companyCount"]
+          },
+          "undoAvailable": {
+            "type": "boolean",
+            "description": "Whether the merge will be undoable: `from` has no more companies than `undoCompanyCap`."
+          },
+          "undoCompanyCap": {
+            "type": "integer"
+          },
+          "undoWindowDays": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "kind",
+          "from",
+          "into",
+          "undoAvailable",
+          "undoCompanyCap",
+          "undoWindowDays"
+        ]
       },
       "RemotePermitTaxonomyEntry": {
         "type": "object",
