@@ -1488,7 +1488,7 @@
       },
       "delete": {
         "summary": "Delete an automation",
-        "description": "Deletes a draft or turned-off automation with its emails. A deleted default can be restored by publishing it. The built-ins Job alerts (`weekly_jobs`) and Job matches (`job_matches`) are the board’s settings of the same names: this returns 409 `automation_weekly_jobs_follows_settings`, naming the setting in `details.settings` (`jobAlertsEnabled` or `jobRecommendationsEnabled`, changed with `PATCH /v1/settings`). Each one’s `status` follows its own setting. Requires `emails.manage`.",
+        "description": "Deletes a draft or turned-off automation with its emails. A deleted default can be restored by publishing it. The built-in Weekly jobs digest (`weekly_jobs`) turns off and on like any built-in; turning it off stops the weekly email only, and Job alerts and Job matches (`jobAlertsEnabled`, `jobRecommendationsEnabled` in `PATCH /v1/settings`) stay as they are. It needs one of them on to send. It can’t be deleted: that returns 409 `automation_weekly_jobs_follows_settings`. `job_matches` is a deprecated id that forwards to `weekly_jobs`. Requires `emails.manage`.",
         "parameters": [
           {
             "schema": {
@@ -1517,7 +1517,7 @@
             }
           },
           "409": {
-            "description": "`automation_running`: turn it off first; or the built-in Job alerts or Job matches.",
+            "description": "`automation_running`: turn it off first; or the built-in Weekly jobs digest.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1530,6 +1530,60 @@
         "x-audience": "operator",
         "tags": ["Campaigns"],
         "operationId": "deleteAutomation"
+      }
+    },
+    "/automations/{id}/discard-changes": {
+      "post": {
+        "summary": "Discard unpublished changes",
+        "description": "Puts a live or paused automation back to what it publishes now: its steps return to the published version, and its unpublished settings and email drafts are dropped. Nothing that runs changes. Can't be undone. Requires `emails.manage`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Automation ID: a default’s key (such as `new_application`) or the id of one the board built."
+            },
+            "required": true,
+            "description": "Automation ID: a default’s key (such as `new_application`) or the id of one the board built.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Changes discarded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Automation"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The board has no automation with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`automation_not_live` (a draft or off automation has nothing published) or `automation_default_not_editable`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Campaigns"],
+        "operationId": "discardAutomationChanges"
       }
     },
     "/automations/{id}/duplicate": {
@@ -1947,7 +2001,7 @@
     "/automations/{id}/publish": {
       "post": {
         "summary": "Publish an automation",
-        "description": "Turns it on, or resumes it, with its latest edits. People who trigger it from now on go through it; people already in it keep the version they started on. Refused with `automation_publish_checks_failed` (`details.checks`) while an email is empty or uses a merge tag its trigger can’t fill, the graph is invalid or the board can’t send marketing email. Refused with a failed `duplicates` check while a default that is on already emails the same people on this trigger (`details.checks[].defaultKey` names it). Publishing a default turns it back on, refused the same way while an automation the board built is live or paused on its trigger. A trigger whose feature the board has off (Application received needs native applications, Message received needs applicant messaging, the verification triggers need verification, Product updated needs a digital product) never starts, so it returns 409 `automation_trigger_feature_off`, with `details.feature` and the `PATCH /v1/settings` fields that turn it on in `details.settings`. Before a job expires needs no feature. The built-ins Job alerts (`weekly_jobs`) and Job matches (`job_matches`) are the board’s settings of the same names: this returns 409 `automation_weekly_jobs_follows_settings`, naming the setting in `details.settings` (`jobAlertsEnabled` or `jobRecommendationsEnabled`, changed with `PATCH /v1/settings`). Each one’s `status` follows its own setting. Requires `emails.manage`.",
+        "description": "Turns it on, or resumes it, with its latest edits. People who trigger it from now on go through it; people already in it keep the version they started on. Refused with `automation_publish_checks_failed` (`details.checks`) while an email is empty or uses a merge tag its trigger can’t fill, the graph is invalid or the board can’t send marketing email. Refused with a failed `duplicates` check while a default that is on already emails the same people on this trigger (`details.checks[].defaultKey` names it). Publishing a default turns it back on, refused the same way while an automation the board built is live or paused on its trigger. A trigger whose feature the board has off (Application received needs native applications, Message received needs applicant messaging, the verification triggers need verification, Product updated needs a digital product) never starts, so it returns 409 `automation_trigger_feature_off`, with `details.feature` and the `PATCH /v1/settings` fields that turn it on in `details.settings`. Before a job expires needs no feature. The built-in Weekly jobs digest (`weekly_jobs`) turns off and on like any built-in; turning it off stops the weekly email only, and Job alerts and Job matches (`jobAlertsEnabled`, `jobRecommendationsEnabled` in `PATCH /v1/settings`) stay as they are. It needs one of them on to send. It can’t be deleted: that returns 409 `automation_weekly_jobs_follows_settings`. `job_matches` is a deprecated id that forwards to `weekly_jobs`. Requires `emails.manage`.",
         "parameters": [
           {
             "schema": {
@@ -1983,7 +2037,7 @@
             }
           },
           "409": {
-            "description": "`automation_publish_checks_failed` (a failed `duplicates` check names the default to turn off in `details.checks[].defaultKey`), `automation_trigger_feature_off`, or the built-in Job alerts or Job matches.",
+            "description": "`automation_publish_checks_failed` (a failed `duplicates` check names the default to turn off in `details.checks[].defaultKey`) or `automation_trigger_feature_off`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2001,7 +2055,7 @@
     "/automations/{id}/stop": {
       "post": {
         "summary": "Turn off an automation",
-        "description": "Turns it off: everyone in it leaves now and nothing more is sent. The built-ins Job alerts (`weekly_jobs`) and Job matches (`job_matches`) are the board’s settings of the same names: this returns 409 `automation_weekly_jobs_follows_settings`, naming the setting in `details.settings` (`jobAlertsEnabled` or `jobRecommendationsEnabled`, changed with `PATCH /v1/settings`). Each one’s `status` follows its own setting. Requires `emails.manage`.",
+        "description": "Turns it off: everyone in it leaves now and nothing more is sent. The built-in Weekly jobs digest (`weekly_jobs`) turns off and on like any built-in; turning it off stops the weekly email only, and Job alerts and Job matches (`jobAlertsEnabled`, `jobRecommendationsEnabled` in `PATCH /v1/settings`) stay as they are. It needs one of them on to send. It can’t be deleted: that returns 409 `automation_weekly_jobs_follows_settings`. `job_matches` is a deprecated id that forwards to `weekly_jobs`. Requires `emails.manage`.",
         "parameters": [
           {
             "schema": {
@@ -2028,16 +2082,6 @@
           },
           "404": {
             "description": "The board has no automation with this id.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The built-in Job alerts or Job matches.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2101,7 +2145,7 @@
             }
           },
           "409": {
-            "description": "The built-ins Job alerts and Job matches run on the weekly digest and have no test.",
+            "description": "The built-in Weekly jobs digest runs on the weekly digest and has no test.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5134,6 +5178,125 @@
         "operationId": "deleteCampaign"
       }
     },
+    "/campaigns/{id}/audience": {
+      "get": {
+        "summary": "List a campaign’s audience",
+        "description": "Who the campaign’s saved audience would reach if it sent now, newest first (best match first with `search`), each with the reason a send would skip them, if any: the same check sending makes. A page lists the people it read who are in the audience and match, so a page can be short or empty while `hasMore` is true; keep following `nextCursor`. Requires `emails.read`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Campaign ID."
+            },
+            "required": true,
+            "description": "Campaign ID.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 254,
+              "description": "Only people whose name or email address matches this, as the contacts search matches, such as `maya`. Results come best match first."
+            },
+            "required": false,
+            "description": "Only people whose name or email address matches this, as the contacts search matches, such as `maya`. Results come best match first.",
+            "name": "search",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sends",
+                "unconfirmed",
+                "no_consent",
+                "suppressed",
+                "waitlisted",
+                "no_mail_records"
+              ],
+              "description": "Only the people it sends to (`sends`), or only those it skips for one reason: `unconfirmed` (marketing granted on an address not yet confirmed), `no_consent` (in the topic without marketing consent), `suppressed`, `waitlisted`, or `no_mail_records` (the address’s domain takes no mail)."
+            },
+            "required": false,
+            "description": "Only the people it sends to (`sends`), or only those it skips for one reason: `unconfirmed` (marketing granted on an address not yet confirmed), `no_consent` (in the topic without marketing consent), `suppressed`, `waitlisted`, or `no_mail_records` (the address’s domain takes no mail).",
+            "name": "filter",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "`nextCursor` from the previous page."
+            },
+            "required": false,
+            "description": "`nextCursor` from the previous page.",
+            "name": "cursor",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "description": "People read per page, 1 to 100. Default 25. A page lists those of them in the audience who match, so with `search` or `filter` it can hold fewer; a skip reason without `search` reads a fixed share of the audience instead."
+            },
+            "required": false,
+            "description": "People read per page, 1 to 100. Default 25. A page lists those of them in the audience who match, so with `search` or `filter` it can hold fewer; a skip reason without `search` reads a fixed share of the audience instead.",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "enum": ["list"]
+                    },
+                    "url": {
+                      "type": "string",
+                      "example": "/v1/campaigns/{id}/audience"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CampaignAudienceMember"
+                      }
+                    }
+                  },
+                  "required": ["object", "url", "hasMore", "nextCursor", "data"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The board has no campaign with this id.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Campaigns"],
+        "operationId": "listCampaignAudience"
+      }
+    },
     "/campaigns/{id}/duplicate": {
       "post": {
         "summary": "Duplicate a campaign",
@@ -6883,6 +7046,17 @@
             "description": "Only return the subsidiaries of this company: pass the parent company's `id`. A company group is one level deep, so the parent's own `parentCompanyId` is always `null`.",
             "name": "parentCompanyId",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["employer", "recruitment_agency"],
+              "description": "Filter companies by account type: `employer` or `recruitment_agency`."
+            },
+            "required": false,
+            "description": "Filter companies by account type: `employer` or `recruitment_agency`.",
+            "name": "accountType",
+            "in": "query"
           }
         ],
         "responses": {
@@ -7599,6 +7773,268 @@
         "x-audience": "operator",
         "tags": ["Companies"],
         "operationId": "deleteCompany"
+      }
+    },
+    "/companies/{id}/agency-clients": {
+      "get": {
+        "summary": "List agency client authorizations",
+        "description": "Returns client company authorizations for a recruitment agency company. Requires `companies.read`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The company's opaque object `id`: the `id` field returned by the company endpoints (e.g. `p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w`). This is NOT the `slug` or display name; passing a slug like `antler` returns 404. To look up a company by name or slug, use `GET /v1/companies`, `POST /v1/companies/search`, or `POST /v1/companies/find-or-create` and read the returned `id`."
+            },
+            "required": true,
+            "description": "The company's opaque object `id`: the `id` field returned by the company endpoints (e.g. `p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w`). This is NOT the `slug` or display name; passing a slug like `antler` returns 404. To look up a company by name or slug, use `GET /v1/companies`, `POST /v1/companies/search`, or `POST /v1/companies/find-or-create` and read the returned `id`.",
+            "example": "p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": ["pending", "approved", "rejected", "revoked"],
+              "description": "Filter client authorizations by status (`pending`, `approved`, `rejected`, or `revoked`)."
+            },
+            "required": false,
+            "description": "Filter client authorizations by status (`pending`, `approved`, `rejected`, or `revoked`).",
+            "name": "status",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agency client access records.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "enum": ["list"]
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "hasMore": {
+                      "type": "boolean"
+                    },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AgencyClientAccess"
+                      }
+                    }
+                  },
+                  "required": ["object", "url", "hasMore", "nextCursor", "data"]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recruitment agency company not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Companies"],
+        "operationId": "listCompanyAgencyClients"
+      },
+      "post": {
+        "summary": "Grant agency access to a client company",
+        "description": "Pre-authorize or approve a recruitment agency to post jobs on behalf of a client company. Requires `companies.manage`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The company's opaque object `id`: the `id` field returned by the company endpoints (e.g. `p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w`). This is NOT the `slug` or display name; passing a slug like `antler` returns 404. To look up a company by name or slug, use `GET /v1/companies`, `POST /v1/companies/search`, or `POST /v1/companies/find-or-create` and read the returned `id`."
+            },
+            "required": true,
+            "description": "The company's opaque object `id`: the `id` field returned by the company endpoints (e.g. `p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w`). This is NOT the `slug` or display name; passing a slug like `antler` returns 404. To look up a company by name or slug, use `GET /v1/companies`, `POST /v1/companies/search`, or `POST /v1/companies/find-or-create` and read the returned `id`.",
+            "example": "p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GrantAgencyClientAccessBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Client access granted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgencyClientAccess"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agency or client company not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Companies"],
+        "operationId": "createCompanyAgencyClientAccess"
+      }
+    },
+    "/companies/{id}/agency-clients/{accessId}": {
+      "get": {
+        "summary": "Get an agency client authorization",
+        "description": "Returns one client company authorization for a recruitment agency. Requires `companies.read`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The company's opaque object `id`: the `id` field returned by the company endpoints (e.g. `p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w`). This is NOT the `slug` or display name; passing a slug like `antler` returns 404. To look up a company by name or slug, use `GET /v1/companies`, `POST /v1/companies/search`, or `POST /v1/companies/find-or-create` and read the returned `id`."
+            },
+            "required": true,
+            "description": "The company's opaque object `id`: the `id` field returned by the company endpoints (e.g. `p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w`). This is NOT the `slug` or display name; passing a slug like `antler` returns 404. To look up a company by name or slug, use `GET /v1/companies`, `POST /v1/companies/search`, or `POST /v1/companies/find-or-create` and read the returned `id`.",
+            "example": "p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The agency client access record ID."
+            },
+            "required": true,
+            "description": "The agency client access record ID.",
+            "name": "accessId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The agency client access record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgencyClientAccess"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agency or access record not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Companies"],
+        "operationId": "getCompanyAgencyClientAccess"
+      },
+      "patch": {
+        "summary": "Approve, reject, or revoke agency client access",
+        "description": "Update the status of an agency client authorization (`approved`, `rejected`, or `revoked`). Requires `companies.manage`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The company's opaque object `id`: the `id` field returned by the company endpoints (e.g. `p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w`). This is NOT the `slug` or display name; passing a slug like `antler` returns 404. To look up a company by name or slug, use `GET /v1/companies`, `POST /v1/companies/search`, or `POST /v1/companies/find-or-create` and read the returned `id`."
+            },
+            "required": true,
+            "description": "The company's opaque object `id`: the `id` field returned by the company endpoints (e.g. `p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w`). This is NOT the `slug` or display name; passing a slug like `antler` returns 404. To look up a company by name or slug, use `GET /v1/companies`, `POST /v1/companies/search`, or `POST /v1/companies/find-or-create` and read the returned `id`.",
+            "example": "p17xq4c2b9r5gz3e8j0r6t4k7m2n9d5w",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The agency client access record ID."
+            },
+            "required": true,
+            "description": "The agency client access record ID.",
+            "name": "accessId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideAgencyClientAccessBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated agency client access record.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgencyClientAccess"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Agency or access record not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Companies"],
+        "operationId": "updateCompanyAgencyClientAccess"
       }
     },
     "/companies/{id}/block": {
@@ -29014,6 +29450,60 @@
         "operationId": "createTaxonomiesMarket"
       }
     },
+    "/taxonomies/markets/merges/{mergeId}/undo": {
+      "post": {
+        "summary": "Undo a market merge",
+        "description": "Recreates the merged market with its slug, name, aliases and translations, and retags the companies the merge retagged. Available for 30 days, unless the surviving market has since been renamed, deleted or merged with another.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The merge id returned by the merge endpoint."
+            },
+            "required": true,
+            "description": "The merge id returned by the merge endpoint.",
+            "name": "mergeId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMerge"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The merge can no longer be undone.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "undoTaxonomiesMarketMerge"
+      }
+    },
     "/taxonomies/markets/{id}": {
       "get": {
         "summary": "Retrieve a market",
@@ -29297,6 +29787,145 @@
         "x-audience": "operator",
         "tags": ["Markets"],
         "operationId": "deleteTaxonomiesMarketAlias"
+      }
+    },
+    "/taxonomies/markets/{id}/merge": {
+      "post": {
+        "summary": "Merge a market",
+        "description": "Merges this market into `intoId`: its companies, aliases and translations move to the surviving market, and this market is deleted. Companies are retagged in the background. Undo is available for 30 days once `undo.status` is `ready`.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it."
+            },
+            "required": true,
+            "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it.",
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeTaxonomyBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMerge"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The two terms cannot be merged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The merge conflicted with another change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "mergeTaxonomiesMarket"
+      }
+    },
+    "/taxonomies/markets/{id}/merge-preview": {
+      "get": {
+        "summary": "Preview a market merge",
+        "description": "Counts what merging this market into `intoId` would change. Writes nothing.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it."
+            },
+            "required": true,
+            "description": "The market's opaque object id (not the slug). Use list/create responses to obtain it.",
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The id of the term that would survive the merge."
+            },
+            "required": true,
+            "description": "The id of the term that would survive the merge.",
+            "name": "intoId",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyMarketMergePreview"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The two terms cannot be merged.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-audience": "operator",
+        "tags": ["Markets"],
+        "operationId": "previewTaxonomiesMarketMerge"
       }
     },
     "/taxonomies/markets/{id}/translations": {
@@ -34806,7 +35435,7 @@
           "bodyHtml": {
             "type": "string",
             "maxLength": 80000,
-            "description": "The email’s content as HTML. Sanitised as campaign content is; links must be https: or mailto:. Tokens: `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}`. Merge tags, the details of the record the run is about, depend on the trigger: `application_received` fills `{{job_title}}`, `{{job_url}}`, `{{job_expiry_date}}`, `{{company_name}}`, `{{applicant_name}}`, `{{application_stage}}`; `job_expires_in` fills `{{job_title}}`, `{{job_url}}`, `{{job_expiry_date}}`, `{{company_name}}`; other triggers fill none. Any of them saves, and Publish refuses a merge tag the trigger can’t fill (`automation_publish_checks_failed`). A link can be `{{job_url}}` or start with `{{board_url}}`."
+            "description": "The email’s content as HTML. Sanitised as campaign content is; links must be https: or mailto:. Tokens: `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}`, `{{send_date}}`. Merge tags, the details of the record the run is about, depend on the trigger: `application_received` fills `{{job_title}}`, `{{job_url}}`, `{{job_edit_url}}`, `{{job_expiry_date}}`, `{{company_name}}`, `{{applicant_name}}`, `{{application_stage}}`; `job_expires_in` fills `{{job_title}}`, `{{job_url}}`, `{{job_edit_url}}`, `{{job_expiry_date}}`, `{{company_name}}`; other triggers fill none. Any of them saves, and Publish refuses a merge tag the trigger can’t fill (`automation_publish_checks_failed`). A link can be `{{job_url}}` or start with `{{board_url}}`."
           },
           "layoutId": {
             "type": "string",
@@ -34831,11 +35460,19 @@
                 "type": "string",
                 "maxLength": 100
               },
+              "send_date": {
+                "type": "string",
+                "maxLength": 100
+              },
               "job_title": {
                 "type": "string",
                 "maxLength": 100
               },
               "job_url": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "job_edit_url": {
                 "type": "string",
                 "maxLength": 100
               },
@@ -37016,7 +37653,8 @@
           },
           "html": {
             "type": "string",
-            "maxLength": 1048576
+            "maxLength": 1048576,
+            "description": "Semantic HTML body (<h2>/<h3>, <p>, <ul>/<ol>/<li>); omit <h1> (title renders as H1) and never send raw Markdown."
           },
           "customExcerpt": {
             "type": "string",
@@ -37225,7 +37863,8 @@
           },
           "html": {
             "type": "string",
-            "maxLength": 1048576
+            "maxLength": 1048576,
+            "description": "Semantic HTML body (<h2>/<h3>, <p>, <ul>/<ol>/<li>); omit <h1> (title renders as H1) and never send raw Markdown."
           },
           "customExcerpt": {
             "type": "string",
@@ -37548,7 +38187,7 @@
           "subject": {
             "type": "string",
             "maxLength": 200,
-            "description": "Subject line, up to 200 characters. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}` and `{{board_url}}`; anything else between double braces is refused."
+            "description": "Subject line, up to 200 characters. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}` and `{{send_date}}`, the day the send starts in the board’s language and time zone (a test shows today’s); anything else between double braces is refused."
           },
           "previewText": {
             "type": "string",
@@ -37558,7 +38197,7 @@
           "bodyHtml": {
             "type": "string",
             "maxLength": 80000,
-            "description": "The email’s content as HTML, placed inside its template. It is sanitised as system email wording is; links must be `https:` or `mailto:` (or start with `{{board_url}}`). The footer, with the unsubscribe link and the board’s mailing address, is added when it sends. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}` and `{{board_url}}`; anything else between double braces is refused. Up to 80000 characters."
+            "description": "The email’s content as HTML, placed inside its template. It is sanitised as system email wording is; links must be `https:` or `mailto:` (or start with `{{board_url}}`). The footer, with the unsubscribe link and the board’s mailing address, is added when it sends. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}` and `{{send_date}}`, the day the send starts in the board’s language and time zone (a test shows today’s); anything else between double braces is refused. Up to 80000 characters."
           },
           "layoutId": {
             "type": "string",
@@ -37584,6 +38223,10 @@
                 "maxLength": 100
               },
               "board_url": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "send_date": {
                 "type": "string",
                 "maxLength": 100
               }
@@ -37744,7 +38387,7 @@
           "subject": {
             "type": "string",
             "maxLength": 200,
-            "description": "Subject line, up to 200 characters. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}` and `{{board_url}}`; anything else between double braces is refused."
+            "description": "Subject line, up to 200 characters. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}` and `{{send_date}}`, the day the send starts in the board’s language and time zone (a test shows today’s); anything else between double braces is refused."
           },
           "previewText": {
             "type": "string",
@@ -37754,7 +38397,7 @@
           "bodyHtml": {
             "type": "string",
             "maxLength": 80000,
-            "description": "The email’s content as HTML, placed inside its template. It is sanitised as system email wording is; links must be `https:` or `mailto:` (or start with `{{board_url}}`). The footer, with the unsubscribe link and the board’s mailing address, is added when it sends. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}` and `{{board_url}}`; anything else between double braces is refused. Up to 80000 characters."
+            "description": "The email’s content as HTML, placed inside its template. It is sanitised as system email wording is; links must be `https:` or `mailto:` (or start with `{{board_url}}`). The footer, with the unsubscribe link and the board’s mailing address, is added when it sends. Tokens are written `{{first_name}}`, `{{email}}`, `{{board_name}}`, `{{board_url}}` and `{{send_date}}`, the day the send starts in the board’s language and time zone (a test shows today’s); anything else between double braces is refused. Up to 80000 characters."
           },
           "layoutId": {
             "type": "string",
@@ -37789,6 +38432,10 @@
               "board_url": {
                 "type": "string",
                 "maxLength": 100
+              },
+              "send_date": {
+                "type": "string",
+                "maxLength": 100
               }
             },
             "description": "What a token shows for a recipient with no value, such as `{ \"first_name\": \"there\" }`. Up to 100 characters each; an empty one is removed. Replaces the stored fallbacks."
@@ -37814,6 +38461,41 @@
           }
         },
         "additionalProperties": false
+      },
+      "CampaignAudienceMember": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": ["campaign_audience_member"],
+            "description": "String representing the object's type. Objects of the same type share the same value."
+          },
+          "contactId": {
+            "type": "string",
+            "description": "The person’s contact ID."
+          },
+          "email": {
+            "type": "string",
+            "description": "Their email address."
+          },
+          "skipReason": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "unconfirmed",
+              "no_consent",
+              "suppressed",
+              "waitlisted",
+              "no_mail_records"
+            ],
+            "description": "Why sending now would skip them, or null when they’d get it: `unconfirmed` (marketing granted on an address not yet confirmed), `no_consent` (in the topic without marketing consent), `suppressed`, `waitlisted`, or `no_mail_records` (the address’s domain takes no mail)."
+          },
+          "addedAt": {
+            "type": "string",
+            "description": "ISO 8601 datetime they were added to the list the audience is drawn from (the contact for all marketing, their topic subscription for a topic). The list is ordered by it, newest first."
+          }
+        },
+        "required": ["object", "contactId", "email", "skipReason", "addedAt"]
       },
       "CampaignReport": {
         "type": "object",
@@ -38663,6 +39345,21 @@
             "nullable": true,
             "description": "The `id` of the company this company is a subsidiary of, or `null` for a top-level company. List a company's subsidiaries with `GET /v1/companies?parentCompanyId={id}`."
           },
+          "accountType": {
+            "type": "string",
+            "enum": ["employer", "recruitment_agency"],
+            "description": "Whether this organization is a direct `employer` or a `recruitment_agency`."
+          },
+          "agencyClientPolicy": {
+            "type": "string",
+            "nullable": true,
+            "enum": ["approved_clients_only", "any_client"],
+            "description": "Agency client posting policy, or `null` for non-agency employers."
+          },
+          "hideFromPublicDirectory": {
+            "type": "boolean",
+            "description": "Whether this company is hidden from the public company directory and profile page."
+          },
           "jobCount": {
             "type": "number",
             "description": "Total number of jobs at this company across all statuses."
@@ -38708,6 +39405,9 @@
           "updatedAt",
           "revision",
           "parentCompanyId",
+          "accountType",
+          "agencyClientPolicy",
+          "hideFromPublicDirectory",
           "jobCount",
           "publishedJobCount",
           "links"
@@ -38792,6 +39492,20 @@
             "maxLength": 150,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "description": "URL-friendly slug for the company. Auto-generated from `name` when omitted."
+          },
+          "accountType": {
+            "type": "string",
+            "enum": ["employer", "recruitment_agency"],
+            "description": "Organization type. Defaults to `employer`. Cannot be combined with `parentCompanyId`."
+          },
+          "agencyClientPolicy": {
+            "type": "string",
+            "enum": ["approved_clients_only", "any_client"],
+            "description": "Client posting policy for recruitment agencies (`approved_clients_only` or `any_client`)."
+          },
+          "hideFromPublicDirectory": {
+            "type": "boolean",
+            "description": "Hide this company from the public company directory and public company profile routes. Defaults to `true` for recruitment agencies."
           }
         },
         "required": ["name"],
@@ -39128,8 +39842,132 @@
             "maxLength": 150,
             "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
             "description": "URL-friendly slug for the company."
+          },
+          "accountType": {
+            "type": "string",
+            "enum": ["employer", "recruitment_agency"],
+            "description": "Switch between `employer` and `recruitment_agency`. Mutually exclusive with company groups/subsidiaries."
+          },
+          "agencyClientPolicy": {
+            "type": "string",
+            "enum": ["approved_clients_only", "any_client"],
+            "description": "Client posting policy for recruitment agencies (`approved_clients_only` or `any_client`)."
+          },
+          "hideFromPublicDirectory": {
+            "type": "boolean",
+            "description": "Hide this company from the public company directory and public company profile routes."
           }
         },
+        "additionalProperties": false
+      },
+      "AgencyClientAccess": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "object": {
+            "type": "string",
+            "enum": ["agency_client_access"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["pending", "approved", "rejected", "revoked"]
+          },
+          "note": {
+            "type": "string",
+            "nullable": true
+          },
+          "contactEmail": {
+            "type": "string",
+            "nullable": true,
+            "description": "The person at the client the agency asked to confirm by email, or `null`."
+          },
+          "awaitingContact": {
+            "type": "boolean",
+            "description": "True while a `pending` request waits on `contactEmail` to confirm. After 7 days unanswered it goes to the board team and turns false."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "client": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "website": {
+                "type": "string",
+                "nullable": true
+              },
+              "logoUrl": {
+                "type": "string",
+                "nullable": true
+              },
+              "isClaimed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug",
+              "website",
+              "logoUrl",
+              "isClaimed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "status",
+          "note",
+          "contactEmail",
+          "awaitingContact",
+          "createdAt",
+          "updatedAt",
+          "client"
+        ]
+      },
+      "GrantAgencyClientAccessBody": {
+        "type": "object",
+        "properties": {
+          "clientCompanyId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "ID of the client company to authorize for this agency."
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "Why the agency may post for this client, for the record. Up to 1000 characters."
+          }
+        },
+        "required": ["clientCompanyId"],
+        "additionalProperties": false
+      },
+      "DecideAgencyClientAccessBody": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": ["approved", "rejected", "revoked"],
+            "description": "New authorization status for the agency-client relationship."
+          }
+        },
+        "required": ["status"],
         "additionalProperties": false
       },
       "BlockCompanyBody": {
@@ -45640,6 +46478,20 @@
             "minimum": 0,
             "description": "Monotonic Job lifecycle revision used to reconcile webhook events. Legacy rows are 0 until the rollout backfill runs."
           },
+          "managingCompanyId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Recruitment agency company ID managing and billing this job, or `null` for direct employer listings."
+          },
+          "isConfidential": {
+            "type": "boolean",
+            "description": "Whether this listing hides the hiring organization on public surfaces."
+          },
+          "confidentialDisplayMode": {
+            "type": "string",
+            "enum": ["anonymous", "via_agency"],
+            "description": "Public attribution mode when `isConfidential` is `true` (`anonymous` or `via_agency`)."
+          },
           "skills": {
             "type": "array",
             "items": {
@@ -45744,6 +46596,9 @@
           "createdAt",
           "updatedAt",
           "revision",
+          "managingCompanyId",
+          "isConfidential",
+          "confidentialDisplayMode",
           "skills",
           "categories",
           "externalId",
@@ -46064,6 +46919,20 @@
           "company": {
             "$ref": "#/components/schemas/InlineCompanyInput"
           },
+          "managingCompanyId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Optional recruitment agency company ID managing and billing this job."
+          },
+          "isConfidential": {
+            "type": "boolean",
+            "description": "Hide the hiring organization publicly. When `true`, `companyId`/`company` may be omitted."
+          },
+          "confidentialDisplayMode": {
+            "type": "string",
+            "enum": ["anonymous", "via_agency"],
+            "description": "Public attribution for confidential listings (`via_agency` requires `managingCompanyId`). Defaults to `anonymous`."
+          },
           "status": {
             "type": "string",
             "enum": ["draft", "published"],
@@ -46103,6 +46972,9 @@
                   }
                 ],
                 "description": "Public + admin URLs for this job. `public` may be `null` if the job lacks a slug or company-slug."
+              },
+              "managingCompany": {
+                "$ref": "#/components/schemas/JobCompany"
               },
               "resolvedCollectionFields": {
                 "type": "array",
@@ -46223,7 +47095,14 @@
                 "description": "How often the candidate must be in-office over `inOfficePeriod`, or `null` if not specified."
               },
               "company": {
-                "$ref": "#/components/schemas/JobCompany"
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/JobCompany"
+                  },
+                  {
+                    "description": "Embedded company resource for the job, or `null` if no company is attached."
+                  }
+                ]
               },
               "officeLocations": {
                 "type": "array",
@@ -46234,6 +47113,7 @@
               }
             },
             "required": [
+              "managingCompany",
               "resolvedCollectionFields",
               "description",
               "remotePermits",
@@ -46679,7 +47559,9 @@
         "properties": {
           "companyId": {
             "type": "string",
-            "description": "Identifier of the company the job belongs to."
+            "nullable": true,
+            "minLength": 1,
+            "description": "Hiring company ID. Pass `null` to unlink a confidential job from any company; omitted means unchanged."
           },
           "description": {
             "type": "string",
@@ -46975,6 +47857,21 @@
             },
             "maxItems": 500,
             "description": "Per-job wording for selected collection entries, only on fields whose definition has `allowOverrides`. At most one item per selected entry; an item for an entry that is not selected on the job is rejected with `400 jobs_constraint_violation`. The list replaces the job's stored overrides: on PATCH omit it to keep them and send `[]` to clear them all. Deselecting an entry through `collectionValues` drops its override."
+          },
+          "managingCompanyId": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 1,
+            "description": "Recruitment agency managing this job. Pass `null` to clear; omitted means unchanged."
+          },
+          "isConfidential": {
+            "type": "boolean",
+            "description": "Toggle confidential masking on this job."
+          },
+          "confidentialDisplayMode": {
+            "type": "string",
+            "enum": ["anonymous", "via_agency"],
+            "description": "Public attribution for confidential listings (`via_agency` requires `managingCompanyId`)."
           },
           "title": {
             "type": "string",
@@ -49898,6 +50795,15 @@
             "type": "boolean",
             "description": "Whether employer self-serve flows are enabled."
           },
+          "recruitmentAgenciesEnabled": {
+            "type": "boolean",
+            "description": "Whether recruitment agency accounts are allowed to sign up and manage client job postings on the board."
+          },
+          "confidentialPostingPolicy": {
+            "type": "string",
+            "enum": ["off", "agencies_only", "all"],
+            "description": "Who may post confidential listings that hide the hiring organization publicly: `off` (disabled), `agencies_only` (approved recruitment agencies only), or `all` (any approved employer or agency)."
+          },
           "blogEnabled": {
             "type": "boolean",
             "description": "Whether the public blog is exposed."
@@ -49917,8 +50823,8 @@
           },
           "employerApproval": {
             "type": "string",
-            "enum": ["automatic", "manual"],
-            "description": "`automatic` (default) approves an employer whose verified email matches the company website. `manual`: an operator approves every employer, and a company an employer adds stays off the public board until then."
+            "enum": ["automatic", "manual", "agencies_manual"],
+            "description": "`automatic` (default) approves an employer whose verified email matches the company website. `manual`: an operator approves every employer, and a company an employer adds stays off the public board until then. `agencies_manual`: `manual` for recruitment agencies, `automatic` for every other company."
           },
           "requireApprovalAggregatedJobs": {
             "type": "boolean",
@@ -52463,7 +53369,7 @@
           },
           "kind": {
             "type": "string",
-            "enum": ["category", "skill"]
+            "enum": ["category", "skill", "market"]
           },
           "from": {
             "type": "object",
@@ -52510,7 +53416,7 @@
                   "undone",
                   "expired"
                 ],
-                "description": "`applying` while jobs are being retagged; `ready` once undo is available; `over_cap` when the merge retagged too many jobs to undo; `undoing` / `undone` after an undo; `expired` after 30 days."
+                "description": "`applying` while jobs (companies, for a market) are being retagged; `ready` once undo is available; `over_cap` when the merge retagged too many to undo; `undoing` / `undone` after an undo; `expired` after 30 days."
               },
               "expiresAt": {
                 "type": "string",
@@ -52849,6 +53755,76 @@
         },
         "required": ["aliases"],
         "additionalProperties": false
+      },
+      "TaxonomyMarketMergePreview": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "enum": ["taxonomy_merge_preview"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["market"]
+          },
+          "from": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "companyCount": {
+                "type": "integer",
+                "description": "Public companies tagged with this market."
+              }
+            },
+            "required": ["id", "name", "slug", "companyCount"]
+          },
+          "into": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "type": "string"
+              },
+              "companyCount": {
+                "type": "integer",
+                "description": "Public companies tagged with this market."
+              }
+            },
+            "required": ["id", "name", "slug", "companyCount"]
+          },
+          "undoAvailable": {
+            "type": "boolean",
+            "description": "Whether the merge will be undoable: `from` has no more companies than `undoCompanyCap`."
+          },
+          "undoCompanyCap": {
+            "type": "integer"
+          },
+          "undoWindowDays": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object",
+          "kind",
+          "from",
+          "into",
+          "undoAvailable",
+          "undoCompanyCap",
+          "undoWindowDays"
+        ]
       },
       "RemotePermitTaxonomyEntry": {
         "type": "object",
@@ -58537,7 +59513,7 @@
               "verification_lapsed",
               "product_updated"
             ],
-            "description": "What starts a run. `weekly_jobs` (Jobs matched) belongs to the built-in Job alerts automation and `jobs_recommended` (Jobs recommended) to the built-in Job matches; another automation can’t use them."
+            "description": "What starts a run. `weekly_jobs` and `jobs_recommended` (New matching jobs, weekly) belong to the built-in Weekly jobs digest; another automation can’t use them."
           },
           "daysBefore": {
             "type": "integer",
@@ -61665,7 +62641,39 @@
         },
         "required": ["name"],
         "additionalProperties": false,
-        "description": "An inline company payload, resolved via `find-or-create` before the job is created. **Required unless you supply `companyId`** — exactly one of the two must be present, and supplying both is an error."
+        "description": "An inline company payload, resolved via `find-or-create` before the job is created. **Required unless you supply `companyId`** (or `isConfidential: true`) — supplying both `companyId` and `company` is an error."
+      },
+      "JobCompany": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique identifier for the company."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "Display name of the company, or `null` if not yet set."
+          },
+          "slug": {
+            "type": "string",
+            "nullable": true,
+            "description": "URL slug of the company, or `null` if not yet set."
+          },
+          "logoUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "URL of the company logo, or `null` if no logo is set."
+          },
+          "website": {
+            "type": "string",
+            "nullable": true,
+            "description": "Company website URL, or `null` if no website is set."
+          }
+        },
+        "required": ["id", "name", "slug", "logoUrl", "website"],
+        "description": "Embedded recruitment agency managing this job, or `null` for direct employer listings."
       },
       "ResolvedJobCollectionField": {
         "type": "object",
@@ -62015,38 +63023,6 @@
           }
         },
         "required": ["key", "label", "entries"]
-      },
-      "JobCompany": {
-        "type": "object",
-        "nullable": true,
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Unique identifier for the company."
-          },
-          "name": {
-            "type": "string",
-            "nullable": true,
-            "description": "Display name of the company, or `null` if not yet set."
-          },
-          "slug": {
-            "type": "string",
-            "nullable": true,
-            "description": "URL slug of the company, or `null` if not yet set."
-          },
-          "logoUrl": {
-            "type": "string",
-            "nullable": true,
-            "description": "URL of the company logo, or `null` if no logo is set."
-          },
-          "website": {
-            "type": "string",
-            "nullable": true,
-            "description": "Company website URL, or `null` if no website is set."
-          }
-        },
-        "required": ["id", "name", "slug", "logoUrl", "website"],
-        "description": "Embedded company resource for the job, or `null` if no company is attached."
       },
       "JobOfficeLocation": {
         "type": "object",
@@ -62813,6 +63789,13 @@
           "employersEnabled": {
             "type": "boolean"
           },
+          "recruitmentAgenciesEnabled": {
+            "type": "boolean"
+          },
+          "confidentialPostingPolicy": {
+            "type": "string",
+            "enum": ["off", "agencies_only", "all"]
+          },
           "blogEnabled": {
             "type": "boolean"
           },
@@ -62829,7 +63812,7 @@
           },
           "employerApproval": {
             "type": "string",
-            "enum": ["automatic", "manual"]
+            "enum": ["automatic", "manual", "agencies_manual"]
           },
           "requireApprovalAggregatedJobs": {
             "type": "boolean"
